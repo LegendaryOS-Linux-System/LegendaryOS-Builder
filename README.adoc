@@ -37,6 +37,19 @@ bit build && cache/build/debug/legendaryos-builder validate ../LegendaryOS
 ```
 ## Status
 Zweryfikowane: kompilacja, `new/validate/plan`, kroki `layout`, `identity`, `fasttree` na sztucznym rootfs.
-**Uwaga 0.2.0:** przejście na `ft::api::*` i `lepm` zostało napisane bez kompilatora H# — `proj.h#`, `build.h#`, `main.h#` są zmienione; zacznij od `bit build`.
+**Uwaga (0.2.0–0.4.0):** przejście na `ft::api::*` i `lepm` zostało napisane bez kompilatora H# — `proj.h#`, `build.h#`, `main.h#` są zmienione; zacznij od `bit build`.
 **Niezweryfikowane** (brak Fedory/podmana/grub): `packages` (lepm), `zenitd`, `hooks`, `iso`, `oci`.
 Zob. `docs/BUILDING.md`.
+
+## Edycje, architektura i formaty (0.4.0)
+`editions/<id>/edition.hk` może nadpisać dwie rzeczy z `config.hk`:
+
+```
+[edition]
+-> arch    => aarch64     ! x86_64 | aarch64 (puste = distro.arch)
+-> formats => [oci]       ! podzbiór [iso, oci]; część wspólna z --target
+```
+Używa tego edycja **phones** (aarch64, tylko OCI — obraz urządzenia powstanie w osobnym kroku, zob. `LegendaryOS/docs/PHONES.md`).
+Budowa aarch64 na hoście x86_64 wymaga `qemu-user-static` + binfmt (hooki w chroocie uruchamiają binarki aarch64).
+`legendaryos-builder new <katalog>` korzysta teraz z `templates/distro` (szablon z jedną edycją `desktop`, bez dnf) —
+wcześniej katalog nazywał się `distro1`, więc `new` nie znajdował szablonu.
