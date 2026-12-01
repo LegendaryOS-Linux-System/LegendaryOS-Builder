@@ -242,6 +242,33 @@ pub fn with_formats(p: Project, f: [string]) -> Project is
         token: p.token, tools_catalog: p.tools_catalog, kernel_args: p.kernel_args }
 end
 
+pub fn with_arch(p: Project, a: string) -> Project is
+    return Project { dir: p.dir, name: p.name, id: p.id, version: p.version, arch: a, channel: p.channel,
+        base_release: p.base_release, lepm: p.lepm, repos: p.repos, compat: p.compat, zenitd_repo: p.zenitd_repo, zenitd_script: p.zenitd_script,
+        editions: p.editions, default_edition: p.default_edition, common_lists: p.common_lists, zsharp_script: p.zsharp_script, zsharp_required: p.zsharp_required, tools_image: p.tools_image, formats: p.formats, oci_name: p.oci_name, org: p.org, registry: p.registry,
+        token: p.token, tools_catalog: p.tools_catalog, kernel_args: p.kernel_args }
+end
+
+;; Wspólna część dwóch list (kolejność z `a`).
+pub fn intersect(a: [string], b: [string]) -> [string] is
+    let mut out: [string] = []
+    let mut i: int = 0
+    while i < a.len() is
+        if has(b, a[i]) is out.push(a[i]) end
+        i += 1
+    end
+    return out
+end
+
+;; Projekt „efektywny” dla jednej edycji: arch i formaty z edition.hk mają pierwszeństwo przed config.hk
+;; (formaty: część wspólna z tym, co zażądano przez --target, więc phones nigdy nie dostanie kroku iso).
+pub fn for_edition(p: Project, e: Edition) -> Project is
+    let mut q: Project = p
+    if e.arch != "" is q = with_arch(q, e.arch) end
+    if e.formats.len() > 0 is q = with_formats(q, intersect(q.formats, e.formats)) end
+    return q
+end
+
 pub fn empty_for_steps() -> Project is
     return with_formats(empty_project("."), ["iso", "oci"])
 end
@@ -277,6 +304,8 @@ pub struct Edition is
     pub lists:       [string]    ;; wspólne listy z package-list/ (np. graphical)
     pub kernel_args: string
     pub exclude:     [string]    ;; id narzędzi z tools.hk pomijane w tej edycji
+    pub arch:        string      ;; "" = distro.arch z config.hk; x86_64 | aarch64 nadpisuje go dla tej edycji (np. phones)
+    pub formats:     [string]    ;; [] = targets.formats z config.hk; inaczej tylko te formaty (iso | oci) są budowane
     pub dir:         string
 end
 
@@ -293,7 +322,7 @@ pub fn load_edition(p: Project, id: string) -> LoadEdition is
     let dir: string = edition_dir(p, id)
     let f: string = ft::text::path_join(dir, "edition.hk")
     let blank: Edition = Edition { id: id, name: "", summary: "", desktop: "", dm: "none", session: "", installer: "none", graphical: false,
-        target: "multi-user", iso_label: "", lists: [], kernel_args: p.kernel_args, exclude: [], dir: dir }
+        target: "multi-user", iso_label: "", lists: [], kernel_args: p.kernel_args, exclude: [], arch: "", formats: [], dir: dir }
     if !fs::exists(f) is return LoadEdition { ok: false, edition: blank } end
     let ce: string = check_hk(f)
     if ce != "" is return LoadEdition { ok: false, edition: blank } end
@@ -311,6 +340,8 @@ pub fn load_edition(p: Project, id: string) -> LoadEdition is
         lists: ft::api::hk_list(f, "edition", "lists"),
         kernel_args: ft::api::hk_get(f, "edition", "kernel_args", p.kernel_args),
         exclude: ft::api::hk_list(f, "tools", "exclude"),
+        arch: ft::api::hk_get(f, "edition", "arch", ""),
+        formats: ft::api::hk_list(f, "edition", "formats"),
         dir: dir }
     return LoadEdition { ok: true, edition: e }
 end
@@ -357,6 +388,12 @@ pub fn validate_edition(p: Project, e: Edition) -> [string] is
     if !dm_known(e.dm) is out.push("display_manager '" + e.dm + "': sddm | gdm | lightdm | cosmic-greeter | none") end
     if e.installer != "gui" && e.installer != "tui" && e.installer != "none" is out.push("installer: gui | tui | none") end
     if e.target != "graphical" && e.target != "multi-user" is out.push("default_target: graphical | multi-user") end
+    if e.arch != "" && e.arch != "x86_64" && e.arch != "aarch64" is out.push("arch '" + e.arch + "': x86_64 | aarch64 (albo puste = distro.arch)") end
+    let mut fi: int = 0
+    while fi < e.formats.len() is
+        if e.formats[fi] != "iso" && e.formats[fi] != "oci" is out.push("formats: nieznany format '" + e.formats[fi] + "' (iso | oci)") end
+        fi += 1
+    end
     if !label_ok(e.iso_label) is out.push("iso_label '" + e.iso_label + "': 1–32 znaków A-Z 0-9 _") end
     if e.graphical is
         if e.dm == "none" is out.push("edycja graficzna musi mieć display_manager") end
@@ -416,7 +453,7 @@ pub fn validate_edition(p: Project, e: Edition) -> [string] is
         if !has_lpm is out.push("katalog narzędzi nie daje tej edycji lpm") end
         if e.installer == "gui" && !has_gui_inst is out.push("installer => gui, ale katalog nie ma narzędzia kind=installer dla tej edycji") end
         if e.installer == "tui" && !has_tui_inst is out.push("installer => tui, ale katalog nie ma *-installer-tui dla tej edycji") end
-        if e.id == "blue" && !has(ids, "blue-environment") is out.push("edycja blue wymaga narzędzia blue-environment w tools.hk") end
+        if e.desktop == "blue-environment" && !has(ids, "blue-environment") is out.push("edycja " + e.id + " (desktop => blue-environment) wymaga narzędzia blue-environment w tools.hk") end
     end
     return out
 end
