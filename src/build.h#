@@ -28,7 +28,8 @@ pub struct Ctx is
     pub tag:           string
 end
 
-pub fn new_ctx(p: proj::Project, ed: proj::Edition, dry: bool, strict: bool, allow_missing: bool, offline: bool) -> Ctx is
+pub fn new_ctx(p0: proj::Project, ed: proj::Edition, dry: bool, strict: bool, allow_missing: bool, offline: bool) -> Ctx is
+    let p: proj::Project = proj::for_edition(p0, ed)   ;; arch/formaty per edycja (edition.hk) — patrz proj::for_edition
     let b: string = ft::text::path_join(p.dir, "build")
     let base: string = ft::text::path_join(b, ed.id)
     return Ctx { p: p, ed: ed, base: base, work: ft::text::path_join(base, "work"), rootfs: ft::text::path_join(base, "rootfs"),
@@ -491,7 +492,9 @@ pub fn step_oci(c: Ctx) -> string is
     let archive: string = ft::text::path_join(c.out, artifact_name(c) + ".oci.tar")
     let init: string = "/system/lib/zenit/zenitd"
     let dq: string = __builtin_char_code_to_str(34)
-    let mut e: string = sh(c, "tar --numeric-owner --xattrs -C " + ft::sys::sq(c.rootfs) + " -cf - . | podman import --change " + ft::sys::sq("CMD [" + dq + init + dq + "]") + " --change " + ft::sys::sq("LABEL org.opencontainers.image.title=" + c.ed.name) + " --change " + ft::sys::sq("LABEL org.opencontainers.image.version=" + c.p.version) + " --change " + ft::sys::sq("LABEL org.legendaryos.edition=" + c.ed.id) + " - " + ft::sys::sq(ref))
+    let mut parch: string = "amd64"
+    if c.p.arch == "aarch64" is parch = "arm64" end
+    let mut e: string = sh(c, "tar --numeric-owner --xattrs -C " + ft::sys::sq(c.rootfs) + " -cf - . | podman import --arch " + parch + " --change " + ft::sys::sq("CMD [" + dq + init + dq + "]") + " --change " + ft::sys::sq("LABEL org.opencontainers.image.title=" + c.ed.name) + " --change " + ft::sys::sq("LABEL org.opencontainers.image.version=" + c.p.version) + " --change " + ft::sys::sq("LABEL org.legendaryos.edition=" + c.ed.id) + " - " + ft::sys::sq(ref))
     if e != "" is return e end
     e = sh(c, "podman save --format oci-archive -o " + ft::sys::sq(archive) + " " + ft::sys::sq(ref))
     return e
@@ -533,7 +536,7 @@ pub fn step_checksums(c: Ctx) -> string is
     return ""
 end
 
-pub fn version() -> string is return "0.3.0" end
+pub fn version() -> string is return "0.4.0" end
 
 ;; Lista kroków dla `plan` i `build`.
 pub fn step_names(formats: [string]) -> [string] is
