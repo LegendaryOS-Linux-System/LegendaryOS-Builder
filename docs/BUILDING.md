@@ -1,6 +1,6 @@
 # Budowanie obrazu — wymagania i znane ryzyka
 
-Host: Fedora 43 (zalecane; kontener `fedora:43` z `--privileged`).
+Host: Fedora 45 (zalecane; kontener `fedora:45` z `--privileged`).
 Narzędzia hosta: `git curl gawk bsdtar zstd rpm squashfs-tools grub2-tools-extra xorriso mtools podman dracut` oraz
 **`lepm`** (z `../lepm`, `bit build`). **Nie potrzeba** `dnf5` ani programu `fasttree`:
 
