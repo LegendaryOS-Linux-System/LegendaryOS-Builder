@@ -95,7 +95,7 @@ pub fn load(dir0: string) -> LoadResult is
         version: ft::api::hk_get(cp, "distro", "version", "0.1.0"),
         arch: ft::api::hk_get(cp, "distro", "arch", "x86_64"),
         channel: ft::api::hk_get(cp, "distro", "channel", "rolling"),
-        base_release: ft::api::hk_get(cp, "base", "release", "43"),
+        base_release: ft::api::hk_get(cp, "base", "release", "45"),
         lepm: ft::api::hk_get(cp, "packages", "manager", "lepm"),
         repos: ft::api::hk_get(cp, "packages", "repos", "repos.hk"),
         compat: ft::api::hk_get(cp, "packages", "policy", "compat.hk"),
