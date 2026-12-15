@@ -1,8 +1,11 @@
 [package]
 -> name        => LegendaryOS-Builder
--> version     => 0.1.0
--> description => Buduje obrazy LegendaryOS: ISO (desktops/servers) i GSI system.img (phones)
--> license     => MIT
+-> version     => 0.2.0
+-> description => Buduje obrazy LegendaryOS: ISO / QCOW2 / RAW / VMDK (desktops, servers) i GSI system.img (phones)
+-> authors     => ["LegendaryOS Team"]
+-> license     => GPL-3.0
+-> keywords    => ["legendaryos", "iso", "gsi", "bootc", "builder", "cli"]
+-> readme      => README.md
 -> lang        => h#
 
 [edition]
@@ -10,3 +13,21 @@
 
 [layout]
 -> src => src
+
+[build]
+-> link => static
+
+[default-build]
+-> profile => release
+
+[dependencies]
+-> colors       => newest
+-> progress-bar => newest
+
+[commands]
+-> check
+--> run => bit check
+--> description => Sprawdz typy we wszystkich modulach
+-> doctor
+--> run => bit run -- doctor
+--> description => Sprawdz, czy na maszynie sa wszystkie narzedzia do budowania
