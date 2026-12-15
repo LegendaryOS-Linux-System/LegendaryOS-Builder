@@ -1,0 +1,43 @@
+mod ui
+mod sh
+mod opts
+mod exec
+mod artifacts
+mod images
+
+;; iso.h# — obrazy dla desktopów i serwerów przez bootc-image-builder.
+
+pub fn plan(o: opts::Opts, edition: string, branch: string) -> [exec::Step] is
+    let img: string = images::ref(o, edition, branch)
+    let kind: string = if o.kind == "" then "iso" else o.kind
+    let arch: string = if o.arch == "" then "amd64" else o.arch
+    let out: string = o.out
+    let bib: string = "quay.io/centos-bootc/bootc-image-builder:latest"
+    let mut steps: [exec::Step] = []
+    steps = array_push(steps, exec::step("katalog wyjściowy", "mkdir -p " + sh::sq(out)))
+    steps = array_push(steps, exec::step("pull " + img, "podman pull --arch " + arch + " " + sh::sq(img)))
+    steps = array_push(steps, exec::step("bootc-image-builder (" + kind + ")",
+        "podman run --rm --privileged --pull=newer " +
+        "-v /var/lib/containers/storage:/var/lib/containers/storage " +
+        "-v \"$(realpath " + sh::sq(out) + ")\":/output " + bib + " --type " + kind + " --target-arch " + arch + " --local " + sh::sq(img)))
+    if !o.no_sum is
+        steps = array_push(steps, exec::soft_step("SHA256SUMS", artifacts::checksum_cmd(out)))
+    end
+    return steps
+end
+
+pub fn build(o: opts::Opts, edition: string, branch: string) -> bool is
+    let kind: string = if o.kind == "" then "iso" else o.kind
+    ui::heading("Budowanie " + kind + " · " + edition + " · " + branch)
+    ui::kv("obraz", ui::code(images::ref(o, edition, branch)))
+    ui::kv("wyjście", ui::path(o.out))
+    ui::blank()
+    if !o.dry && !sh::has_tool("podman") is
+        ui::bad("brak narzędzia: podman  (uruchom: builder doctor)")
+        return false
+    end
+    let r = exec::run_all(o, edition + "/" + branch, plan(o, edition, branch))
+    exec::summary(r)
+    if r.ok && !o.dry is artifacts::show(o.out) end
+    return r.ok
+end
