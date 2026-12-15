@@ -1,0 +1,90 @@
+mod ui
+mod sh
+mod opts
+mod exec
+mod artifacts
+mod images
+
+;; gsi.h# — Generic System Image (system.img + vbmeta.img) dla telefonów z Treble.
+
+pub fn plan(o: opts::Opts, branch: string) -> [exec::Step] is
+    let img: string = images::ref(o, "for-phones", branch)
+    let arch: string = if o.arch == "" then "arm64" else o.arch
+    let out: string = o.out
+    let root: string = out + "/rootfs"
+    let raw: string = out + "/system.raw.img"
+    let fin: string = out + "/legendaryos-" + arch + ".img"
+    let q = sh::sq
+    let mut s: [exec::Step] = []
+    s = array_push(s, exec::step("katalog wyjściowy", "mkdir -p " + q(out)))
+    s = array_push(s, exec::step("pull " + img, "podman pull --arch " + arch + " " + q(img)))
+    s = array_push(s, exec::step("eksport rootfs",
+        "rm -rf " + q(root) + " && mkdir -p " + q(root) + " && cid=$(podman create --arch " + arch + " " + q(img) + " /bin/true) && " +
+        "podman export $cid | tar -x -C " + q(root) + " && podman rm $cid"))
+    ;; katalogi punktów montowania Treble (vendor/odm/product/system_ext dostarcza telefon)
+    s = array_push(s, exec::step("punkty montowania",
+        "mkdir -p " + q(root) + "/vendor " + q(root) + "/odm " + q(root) + "/product " + q(root) + "/system_ext " + q(root) + "/data " + q(root) + "/cache"))
+    s = array_push(s, exec::step("mkfs.ext4 -d (system, " + to_string(o.size) + "G)",
+        "truncate -s " + to_string(o.size) + "G " + q(raw) + " && mkfs.ext4 -F -L system -d " + q(root) + " " + q(raw)))
+    s = array_push(s, exec::soft_step("e2fsck", "e2fsck -fy " + q(raw) + " ; test $? -lt 4"))
+    s = array_push(s, exec::step("resize2fs -M", "resize2fs -M " + q(raw)))
+    s = array_push(s, exec::step("sparse image", "img2simg " + q(raw) + " " + q(fin)))
+    ;; pusty vbmeta z wyłączoną weryfikacją
+    s = array_push(s, exec::step("vbmeta", "avbtool make_vbmeta_image --flags 2 --padding_size 4096 --output " + q(out + "/vbmeta.img")))
+    if !o.keep is
+        s = array_push(s, exec::soft_step("sprzątanie plików tymczasowych", "rm -rf " + q(root) + " " + q(raw)))
+    end
+    if !o.no_sum is
+        s = array_push(s, exec::soft_step("SHA256SUMS", artifacts::checksum_cmd(out)))
+    end
+    return s
+end
+
+pub fn flash_hint(o: opts::Opts, arch: string) is
+    let a: string = if arch == "" then "arm64" else arch
+    ui::heading("Flashowanie (odblokowany bootloader, Treble, ARM64)")
+    ui::line(ui::code("fastboot --disable-verity --disable-verification flash vbmeta " + o.out + "/vbmeta.img"))
+    ui::line(ui::code("fastboot reboot fastboot"))
+    ui::line(ui::code("fastboot flash system " + o.out + "/legendaryos-" + a + ".img"))
+    ui::hint("albo uruchom: builder flash --yes")
+end
+
+pub fn build(o: opts::Opts, branch: string) -> bool is
+    ui::heading("Budowanie GSI · for-phones · " + branch)
+    ui::kv("obraz", ui::code(images::ref(o, "for-phones", branch)))
+    ui::kv("wyjście", ui::path(o.out))
+    ui::kv("rozmiar", to_string(o.size) + " GB")
+    ui::blank()
+    if !o.dry && !sh::is_root() is
+        ui::warn("nie jesteś rootem — mkfs.ext4 -d zachowa tylko Twojego właściciela plików (zalecane: sudo)")
+    end
+    let r = exec::run_all(o, "gsi/" + branch, plan(o, branch))
+    exec::summary(r)
+    if r.ok && !o.dry is
+        artifacts::show(o.out)
+        flash_hint(o, o.arch)
+    end
+    return r.ok
+end
+
+;; `builder flash` — fastboot; bez --yes tylko wypisuje polecenia.
+pub fn flash(o: opts::Opts) -> bool is
+    let a: string = if o.arch == "" then "arm64" else o.arch
+    if !o.yes && !o.dry is
+        flash_hint(o, a)
+        ui::warn("nic nie wykonano — dodaj --yes, aby naprawdę wgrać obraz na urządzenie")
+        return true
+    end
+    if !o.dry && !sh::has_tool("fastboot") is
+        ui::bad("brak narzędzia: fastboot (android-tools)")
+        return false
+    end
+    let q = sh::sq
+    let mut s: [exec::Step] = []
+    s = array_push(s, exec::step("fastboot flash vbmeta", "fastboot --disable-verity --disable-verification flash vbmeta " + q(o.out + "/vbmeta.img")))
+    s = array_push(s, exec::step("fastboot reboot fastboot", "fastboot reboot fastboot"))
+    s = array_push(s, exec::step("fastboot flash system", "fastboot flash system " + q(o.out + "/legendaryos-" + a + ".img")))
+    let r = exec::run_all(o, "flash", s)
+    exec::summary(r)
+    return r.ok
+end
