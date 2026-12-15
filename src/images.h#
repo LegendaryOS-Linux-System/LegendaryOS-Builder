@@ -1,0 +1,15 @@
+mod opts
+
+;; images.h# — nazwy edycji, branchy i obrazów.
+
+pub fn is_edition(s: string) -> bool is
+    return s == "for-desktops" || s == "for-servers" || s == "for-phones"
+end
+
+pub fn is_branch(s: string) -> bool is
+    return s == "classic" || s == "blue-environment"
+end
+
+pub fn ref(o: opts::Opts, edition: string, branch: string) -> string is
+    return o.registry + "/legendaryos-" + edition + ":" + branch
+end
