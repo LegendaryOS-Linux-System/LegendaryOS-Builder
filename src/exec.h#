@@ -1,0 +1,158 @@
+use "bit -> progress-bar" from "pb"
+mod ui
+mod opts
+mod sh
+
+;; exec.h# — uruchamianie kroków budowania: spinner z licznikiem czasu (progress-bar), pasek
+;; postępu całego procesu, logi kroków w <out>/logs, tryb --verbose i --dry-run.
+;; Wzorzec uruchamiania w tle + spinner pochodzi z `bit` (task::run): polecenie leci w tle do pliku
+;; logu, a w pętli rysujemy klatki, aż pojawi się plik z kodem wyjścia.
+
+pub struct Step is
+    pub title: string
+    pub cmd:   string
+    pub soft:  bool          ;; true = porażka kroku nie przerywa procesu (tylko ostrzeżenie)
+end
+
+pub struct StepResult is
+    pub title: string
+    pub ok:    bool
+    pub soft:  bool
+    pub rc:    int
+    pub ms:    int
+end
+
+pub fn step(title: string, cmd: string) -> Step is
+    return Step { title: title, cmd: cmd, soft: false }
+end
+
+pub fn soft_step(title: string, cmd: string) -> Step is
+    return Step { title: title, cmd: cmd, soft: true }
+end
+
+fn slug(title: string) -> string is
+    return sh::capture("printf %s " + sh::sq(title) + " | tr -c 'a-zA-Z0-9' '-' | tr -s '-' | cut -c1-48")
+end
+
+fn scratch(out: string, n: int, title: string) -> string is
+    let num: string = if n < 10 then "0" + to_string(n) else to_string(n)
+    return out + "/logs/" + num + "-" + slug(title)
+end
+
+fn tail_of(path: string, n: int) -> string is
+    return shell("tail -n " + to_string(n) + " " + sh::sq(path) + " 2>/dev/null")
+end
+
+;; Czy paski/spinner wolno rysować.
+fn animate(o: opts::Opts) -> bool is
+    return !o.verbose && !o.dry && ui::is_tty()
+end
+
+;; Linia wyniku kroku:   ✓  [18s]  [2/6]  tytuł
+fn report(i: int, total: int, r: StepResult) is
+    let glyph: string = if r.ok then ui::good("✓") else if r.soft then ui::accent("!") else ui::err("✗")
+    let field: string = pb::format_elapsed_label(r.ms)
+    let pad: int = 7 - string_len(field)
+    let mut out: string = "  " + glyph + "  " + ui::dim(field)
+    if pad > 0 is out += string_repeat(" ", pad) end
+    out += " " + ui::dim("[" + to_string(i) + "/" + to_string(total) + "]") + "  " + r.title
+    if !r.ok && !r.soft is out += "  " + ui::err("(kod " + to_string(r.rc) + ")") end
+    if !r.ok && r.soft is out += "  " + ui::accent("(pominięto, kod " + to_string(r.rc) + ")") end
+    write(out)
+end
+
+;; Pasek postępu całego procesu (motyw "blocks" z progress-bar).
+fn overall(done: int, total: int) is
+    let b = pb::quick_bar_themed(total, "postep", "blocks")
+    let b2 = b.set(done)
+    write("      " + b2.line())
+end
+
+;; Uruchamia JEDEN krok. Zwraca wynik; przy porażce wypisuje końcówkę logu.
+fn run_one(o: opts::Opts, i: int, total: int, s: Step) -> StepResult is
+    let t0: int = time_ms()
+
+    if o.dry is
+        write("  " + ui::dim("[" + to_string(i) + "/" + to_string(total) + "]") + "  " + ui::bold(s.title))
+        write("      " + ui::dim("$ ") + ui::code(s.cmd))
+        return StepResult { title: s.title, ok: true, soft: s.soft, rc: 0, ms: 0 }
+    end
+
+    if !animate(o) is
+        ;; bez terminala albo z --verbose: surowy output kroku
+        write("  " + ui::accent("==>") + " " + ui::dim("[" + to_string(i) + "/" + to_string(total) + "]") + " " + ui::bold(s.title))
+        if o.verbose is write("      " + ui::dim("$ ") + ui::code(s.cmd)) end
+        let rc0: int = sh::run(s.cmd)
+        let r0 = StepResult { title: s.title, ok: rc0 == 0, soft: s.soft, rc: rc0, ms: time_ms() - t0 }
+        report(i, total, r0)
+        return r0
+    end
+
+    sh::run("mkdir -p " + sh::sq(o.out + "/logs"))
+    let base: string = scratch(o.out, i, s.title)
+    let log: string = base + ".log"
+    let rcf: string = base + ".rc"
+    sh::run("rm -f " + sh::sq(rcf))
+    ;; polecenie w tle -> log; kod wyjścia ląduje w rcf, gdy skończy
+    sh::run("{ ( " + s.cmd + " ) >" + sh::sq(log) + " 2>&1 ; echo $? >" + sh::sq(rcf) + " ; } >/dev/null 2>&1 &")
+
+    let mut sp = pb::quick_spinner_timed(ui::dim("[" + to_string(i) + "/" + to_string(total) + "]"), s.title)
+    while !file_exists(rcf) is
+        sp = sp.tick()
+        sp.draw()
+        sleep_ms(90)
+    end
+    let rc: int = str_to_int(sh::capture("cat " + sh::sq(rcf)))
+    let ms: int = time_ms() - t0
+    let res = StepResult { title: s.title, ok: rc == 0, soft: s.soft, rc: rc, ms: ms }
+    if res.ok is
+        sp.finish(s.title)
+    else is
+        sp.fail(s.title + " " + ui::err("failed"))
+        let tail: string = tail_of(log, 30)
+        if tail != "" is write(tail) end
+        ui::note("pełny log: " + log)
+    end
+    sh::run("rm -f " + sh::sq(rcf))
+    return res
+end
+
+;; Wynik całego potoku.
+pub struct Report is
+    pub name:    string
+    pub ok:      bool
+    pub total_ms: int
+    pub results: [StepResult]
+end
+
+;; Uruchamia kroki po kolei. Zatrzymuje się na pierwszym twardym błędzie.
+pub fn run_all(o: opts::Opts, name: string, steps: [Step]) -> Report is
+    let total: int = array_len(steps)
+    let t0: int = time_ms()
+    let mut results: [StepResult] = []
+    let mut ok: bool = true
+    let mut i: int = 0
+    while i < total && ok is
+        let r = run_one(o, i + 1, total, steps[i])
+        results = array_push(results, r)
+        if !r.ok && !r.soft is ok = false end
+        if animate(o) is overall(i + 1, total) end
+        i += 1
+    end
+    return Report { name: name, ok: ok, total_ms: time_ms() - t0, results: results }
+end
+
+;; Tabela czasów kroków na koniec.
+pub fn summary(r: Report) is
+    ui::heading("Podsumowanie · " + r.name)
+    let mut i: int = 0
+    while i < array_len(r.results) is
+        let x = r.results[i]
+        let glyph: string = if x.ok then ui::good("✓") else if x.soft then ui::accent("!") else ui::err("✗")
+        write("  " + glyph + "  " + ui::cell(x.title, 50) + ui::dim(ui::human_ms(x.ms)))
+        i += 1
+    end
+    ui::hr(60)
+    let st: string = if r.ok then ui::good("OK") else ui::err("BLAD")
+    write("  " + ui::cell(ui::bold("Razem"), 53) + ui::bold(ui::human_ms(r.total_ms)) + "   " + st)
+end
