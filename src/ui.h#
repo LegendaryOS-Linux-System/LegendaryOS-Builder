@@ -1,0 +1,94 @@
+use "bit -> colors"
+mod sh
+
+;; ui.h# — warstwa wyglądu CLI: baner, nagłówki, komunikaty, tabele, rozmiary.
+;; Całe kolorowanie idzie przez bibliotekę `colors` (wykrywa NO_COLOR / TERM=dumb / COLORTERM
+;; i sama zubaża kolory truecolor -> 256 -> 16), więc tu nie ma ani jednego surowego kodu ANSI.
+
+pub fn version() -> string is return "0.2.0" end
+
+;; Czy stdout to terminal (spinner i animacje rysujemy tylko wtedy).
+pub fn is_tty() -> bool is
+    if env_get("NO_COLOR") != "" || env_get("LOS_PLAIN") != "" || env_get("CI") != "" is return false end
+    return sh::run("test -t 1") == 0
+end
+
+pub fn disable_color() is
+    env_set("NO_COLOR", "1")
+    colors::disable()
+end
+
+;; ── podstawowe linie ────────────────────────────────────────────────────────
+pub fn blank()            is write("") end
+pub fn line(msg: string)  is write("  " + msg) end
+pub fn ok(msg: string)    is write("  " + colors::theme::success(msg)) end
+pub fn bad(msg: string)   is write("  " + colors::theme::error(msg)) end
+pub fn warn(msg: string)  is write("  " + colors::theme::warning(msg)) end
+pub fn info(msg: string)  is write("  " + colors::theme::info(msg)) end
+pub fn hint(msg: string)  is write("  " + colors::theme::hint(msg)) end
+pub fn note(msg: string)  is write("  " + colors::theme::muted(msg)) end
+
+pub fn bold(s: string)  -> string is return colors::bold(s) end
+pub fn dim(s: string)   -> string is return colors::theme::muted(s) end
+pub fn code(s: string)  -> string is return colors::fg::skyblue(s) end
+pub fn path(s: string)  -> string is return colors::underline(colors::fg::lightskyblue(s)) end
+pub fn good(s: string)  -> string is return colors::fg::limegreen(s) end
+pub fn err(s: string)   -> string is return colors::fg::tomato(s) end
+pub fn accent(s: string) -> string is return colors::fg::gold(s) end
+pub fn key(s: string)   -> string is return colors::fg::orange(s) end
+pub fn arg(s: string)   -> string is return colors::fg::plum(s) end
+
+pub fn hr(width: int) is
+    write("  " + colors::gradient::text(string_repeat("─", width), "gold", "crimson"))
+end
+
+pub fn banner() is
+    write("")
+    write("  " + colors::bold(colors::gradient::multi("LegendaryOS Builder", ["gold", "orange", "crimson", "orchid"])) +
+          "  " + dim("v" + version()))
+    write("  " + dim("ISO · QCOW2 · RAW · VMDK dla desktopów i serwerów  |  GSI dla telefonów"))
+    hr(60)
+end
+
+pub fn heading(msg: string) is
+    write("")
+    write("  " + colors::bold(colors::fg::gold(msg)))
+    hr(60)
+end
+
+;; wiersz „klucz  wartość” do podsumowań
+pub fn kv(k: string, v: string) is
+    write("  " + colors::util::pad_right(dim(k), 14) + v)
+end
+
+;; ── tabela: komórki dopełniane do widocznej szerokości (kolory nie liczą się do długości) ──
+pub fn cell(s: string, width: int) -> string is
+    return colors::util::pad_right(colors::util::truncate(s, width - 1), width)
+end
+
+;; ── rozmiary i czasy ────────────────────────────────────────────────────────
+pub fn human_bytes(n: int) -> string is
+    if n < 1024 is return to_string(n) + " B" end
+    if n < 1048576 is return to_string(n / 1024) + " KiB" end
+    if n < 1073741824 is
+        let tenths: int = n * 10 / 1048576
+        return to_string(tenths / 10) + "." + to_string(tenths % 10) + " MiB"
+    end
+    let tenths: int = n * 10 / 1073741824
+    return to_string(tenths / 10) + "." + to_string(tenths % 10) + " GiB"
+end
+
+fn pad2(n: int) -> string is
+    if n < 10 is return "0" + to_string(n) end
+    return to_string(n)
+end
+
+pub fn human_ms(ms: int) -> string is
+    let s: int = ms / 1000
+    if s < 60 is
+        let tenth: int = (ms % 1000) / 100
+        return to_string(s) + "." + to_string(tenth) + "s"
+    end
+    if s < 3600 is return to_string(s / 60) + "m" + pad2(s % 60) + "s" end
+    return to_string(s / 3600) + "h" + pad2((s % 3600) / 60) + "m"
+end
