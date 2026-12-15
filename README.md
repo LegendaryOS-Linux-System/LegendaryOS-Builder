@@ -1,1 +1,63 @@
 # LegendaryOS-Builder
+
+Narzędzie CLI (H#) do budowania obrazów **LegendaryOS**:
+
+* **desktopy / serwery** — ISO, QCOW2, RAW, VMDK, VHD, AMI, GCE przez `bootc-image-builder`,
+* **telefony** — GSI (`legendaryos-arm64.img` + `vbmeta.img`) z obrazu kontenera `for-phones`.
+
+Ładny interfejs to biblioteka [`colors`](https://github.com/bit-io/colors) (gradienty, motywy komunikatów,
+automatyczne zubażanie kolorów, `NO_COLOR`), a postęp to [`progress-bar`](https://github.com/bit-io/progress-bar)
+(spinner z licznikiem czasu przy każdym kroku + pasek całego procesu). Obie zależności w `Bit.hk` są ustawione na `newest`.
+
+## Budowanie narzędzia
+
+```
+bit install      # pobiera colors i progress-bar (newest)
+bit build        # -> cache/build/release/LegendaryOS-Builder
+bit upgrade      # odświeża zależności do najnowszych wersji
+```
+
+## Użycie
+
+```
+builder list
+builder doctor                                           # sprawdza narzędzia, root i miejsce na dysku
+builder iso <for-desktops|for-servers> <classic|blue-environment> [--type iso|qcow2|raw|vmdk|vhd|ami|gce|anaconda-iso]
+builder gsi <classic|blue-environment> [--size 6]
+builder flash [--yes]                                    # fastboot; bez --yes tylko podgląd poleceń
+builder checksum | verify                                # SHA256SUMS
+builder clean [--all --yes]
+```
+
+| opcja | znaczenie |
+|---|---|
+| `-o, --out DIR` | katalog wyjściowy (domyślnie `out`) |
+| `--registry URL` | rejestr obrazów (domyślnie `ghcr.io/legendaryos`) |
+| `--type T` | typ obrazu dla `iso` |
+| `--arch amd64\|arm64` | architektura (iso: amd64, gsi: arm64) |
+| `--size GB` | rozmiar `system.img` dla GSI (6) |
+| `-v, --verbose` | pełny output kroków zamiast spinnera |
+| `-n, --dry-run` | tylko wypisz polecenia |
+| `--keep` | zachowaj `rootfs` i `system.raw.img` |
+| `--no-checksum` | pomiń `SHA256SUMS` |
+| `-y, --yes` | potwierdź operacje destrukcyjne / flash |
+| `--no-color` | bez kolorów (też `NO_COLOR=1`, `CI`, `LOS_PLAIN=1`) |
+
+Opcje działają w formie `--out dir` i `--out=dir`. Kody wyjścia: `0` ok, `1` błąd budowania, `2` błędne argumenty.
+
+## Co nowego względem 0.1.0
+
+* Poprawka: `env::args()` zwraca też `argv[0]` — dawniej polecenia były czytane z przesunięciem.
+* Spinner z czasem i pasek postępu na każdym kroku, logi kroków w `<out>/logs/NN-krok.log`, końcówka logu przy błędzie.
+* Wiele typów obrazów (`--type`), architektura, rozmiar GSI, `--dry-run`, `--verbose`.
+* `doctor`, `flash`, `checksum`, `verify`, `clean`, automatyczne `SHA256SUMS`, lista wyników z rozmiarami.
+* Czytelny podział na moduły: `ui`, `exec`, `opts`, `iso`, `gsi`, `doctor`, `artifacts`, `images`, `sh`.
+
+## Wymagania
+
+`podman`; (iso) `bootc-image-builder` (obraz kontenera); (gsi) `e2fsprogs`, `android-tools` (`img2simg`, `avbtool`, `fastboot`),
+root dla `mkfs.ext4 -d` i `podman --privileged`.
+
+## Licencja
+
+GPL-3.0 (zgodnie z plikiem `LICENSE`)
