@@ -1,0 +1,39 @@
+mod ui
+mod sh
+mod opts
+
+;; artifacts.h# — wyszukiwanie wyników budowania, SHA256SUMS, listing z rozmiarami.
+
+pub fn find(out: string) -> [string] is
+    let cmd: string = "find " + sh::sq(out) + " -maxdepth 4 -type f \\( -name '*.iso' -o -name '*.qcow2' -o -name '*.raw' -o -name '*.vmdk' " +
+                      "-o -name '*.vhd' -o -name '*.img' -o -name '*.ami' -o -name '*.tar' \\) -not -name 'system.raw.img' 2>/dev/null | sort"
+    let txt: string = sh::capture(cmd)
+    if txt == "" is return [] end
+    return string_split(txt, "\n")
+end
+
+pub fn checksum_cmd(out: string) -> string is
+    return "cd " + sh::sq(out) + " && find . -maxdepth 4 -type f \\( -name '*.iso' -o -name '*.qcow2' -o -name '*.raw' -o -name '*.vmdk' " +
+           "-o -name '*.vhd' -o -name '*.img' -o -name '*.ami' \\) -not -name 'system.raw.img' -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS && test -s SHA256SUMS"
+end
+
+pub fn show(out: string) is
+    let list: [string] = find(out)
+    ui::heading("Wyniki · " + out)
+    if array_len(list) == 0 is
+        ui::note("brak plików obrazów w " + out)
+        return
+    end
+    let mut total: int = 0
+    let mut i: int = 0
+    while i < array_len(list) is
+        let b: int = sh::file_bytes(list[i])
+        total += b
+        write("  " + ui::good("●") + " " + ui::cell(ui::path(list[i]), 52) + ui::dim(ui::human_bytes(b)))
+        i += 1
+    end
+    if sh::file_bytes(out + "/SHA256SUMS") > 0 is
+        write("  " + ui::good("●") + " " + ui::cell(ui::path(out + "/SHA256SUMS"), 52) + ui::dim("sumy kontrolne"))
+    end
+    ui::note("razem " + ui::human_bytes(total))
+end
