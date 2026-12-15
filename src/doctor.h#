@@ -1,0 +1,44 @@
+mod ui
+mod sh
+mod opts
+
+;; doctor.h# — sprawdza, czy maszyna ma narzędzia potrzebne do budowania.
+
+fn tool_row(name: string, needed: string, required: bool, hint: string) -> bool is
+    let have: bool = sh::has_tool(name)
+    let mark: string = if have then ui::good("✓") else if required then ui::err("✗") else ui::accent("○")
+    let how: string = if have then "" else ui::dim(hint)
+    write("  " + mark + "  " + ui::cell(ui::bold(name), 14) + ui::cell(ui::dim(needed), 22) + how)
+    return have || !required
+end
+
+pub fn run(o: opts::Opts) -> bool is
+    ui::heading("Diagnostyka środowiska")
+    let mut ok: bool = true
+    ui::line(ui::dim("ISO / QCOW2 / RAW / VMDK"))
+    if !tool_row("podman", "iso, gsi", true, "dnf/apt/pacman install podman") is ok = false end
+    if !tool_row("sha256sum", "SHA256SUMS", true, "coreutils") is ok = false end
+    ui::blank()
+    ui::line(ui::dim("GSI (telefony)"))
+    if !tool_row("mkfs.ext4", "gsi", true, "e2fsprogs") is ok = false end
+    if !tool_row("e2fsck", "gsi", true, "e2fsprogs") is ok = false end
+    if !tool_row("resize2fs", "gsi", true, "e2fsprogs") is ok = false end
+    if !tool_row("img2simg", "gsi", true, "android-tools / android-sdk-libsparse-utils") is ok = false end
+    if !tool_row("avbtool", "gsi (vbmeta)", true, "android-tools / python avbtool") is ok = false end
+    if !tool_row("tar", "gsi", true, "tar") is ok = false end
+    tool_row("fastboot", "flash (opcjonalnie)", false, "android-tools")
+    ui::blank()
+    ui::line(ui::dim("System"))
+    let root: bool = sh::is_root()
+    write("  " + (if root then ui::good("✓") else ui::accent("○")) + "  " + ui::cell(ui::bold("root"), 14) + ui::cell(ui::dim("gsi, iso"), 22) +
+          (if root then "" else ui::dim("mkfs -d i podman --privileged zwykle wymagają sudo")))
+    let free: int = sh::free_bytes(if sh::run("test -d " + sh::sq(o.out)) == 0 then o.out else ".")
+    if free >= 0 is
+        let enough: bool = free >= 20 * 1073741824
+        write("  " + (if enough then ui::good("✓") else ui::accent("○")) + "  " + ui::cell(ui::bold("miejsce"), 14) + ui::cell(ui::dim(o.out), 22) +
+              ui::human_bytes(free) + (if enough then "" else ui::dim("  (zalecane min. 20 GiB)")))
+    end
+    ui::blank()
+    if ok is ui::ok("wszystko gotowe do budowania") else is ui::bad("brakuje wymaganych narzędzi") end
+    return ok
+end
