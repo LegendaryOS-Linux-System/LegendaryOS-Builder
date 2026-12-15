@@ -1,0 +1,56 @@
+extern static [c] is
+    fn system(cmd: string) -> int
+    fn fflush(stream: int) -> int
+    fn exit(code: int)
+end
+
+;; Zrzuca bufor stdout (kolejność z outputem procesów potomnych w CI / z --verbose).
+pub fn flush() is
+    fflush(0)
+end
+
+pub fn quit(code: int) is
+    fflush(0)
+    exit(code)
+end
+
+;; sh.h# — cienka warstwa nad powłoką: jedyne miejsce, gdzie wołamy `system` / `shell`.
+
+;; Uruchamia polecenie; zwraca prawdziwy kod wyjścia (system() zwraca status * 256).
+pub fn run(cmd: string) -> int is
+    fflush(0)
+    let st: int = system(cmd)
+    if st > 255 is return st / 256 end
+    return st
+end
+
+;; ── drobne narzędzia powłoki ────────────────────────────────────────────────
+pub fn sq(s: string) -> string is
+    return "'" + string_replace(s, "'", "'\\''") + "'"
+end
+
+pub fn capture(cmd: string) -> string is
+    return string_trim(shell(cmd))
+end
+
+pub fn has_tool(name: string) -> bool is
+    return run("command -v " + sq(name) + " >/dev/null 2>&1") == 0
+end
+
+pub fn is_root() -> bool is
+    return capture("id -u") == "0"
+end
+
+;; Rozmiar pliku w bajtach (0 = brak pliku).
+pub fn file_bytes(path: string) -> int is
+    let t: string = capture("stat -c %s " + sq(path) + " 2>/dev/null")
+    if t == "" is return 0 end
+    return str_to_int(t)
+end
+
+;; Wolne miejsce (bajty) na partycji z katalogiem `dir`; -1 gdy nieznane.
+pub fn free_bytes(dir: string) -> int is
+    let t: string = capture("df -B1 --output=avail " + sq(dir) + " 2>/dev/null | tail -n 1 | tr -d ' '")
+    if t == "" is return -1 end
+    return str_to_int(t)
+end
