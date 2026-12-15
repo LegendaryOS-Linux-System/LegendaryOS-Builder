@@ -1,1 +1,12 @@
+[package]
+-> name        => LegendaryOS-Builder
+-> version     => 0.1.0
+-> description => Buduje obrazy LegendaryOS: ISO (desktops/servers) i GSI system.img (phones)
+-> license     => MIT
+-> lang        => h#
 
+[edition]
+-> edition => 2026
+
+[layout]
+-> src => src
