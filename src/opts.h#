@@ -1,0 +1,89 @@
+pub struct Opts is
+    pub out:      string
+    pub registry: string
+    pub kind:     string
+    pub arch:     string
+    pub size:     int
+    pub verbose:  bool
+    pub dry:      bool
+    pub keep:     bool
+    pub no_sum:   bool
+    pub yes:      bool
+    pub all:      bool
+    pub no_color: bool
+    pub help:     bool
+    pub pos:      [string]
+    pub bad:      string      ;; pierwszy błąd parsowania ("" = brak)
+end
+
+pub fn defaults() -> Opts is
+    return Opts {
+        out: "out", registry: "ghcr.io/legendaryos", kind: "", arch: "", size: 6,
+        verbose: false, dry: false, keep: false, no_sum: false, yes: false, all: false,
+        no_color: false, help: false, pos: [], bad: ""
+    }
+end
+
+pub fn valid_kind(t: string) -> bool is
+    return t == "iso" || t == "anaconda-iso" || t == "qcow2" || t == "raw" || t == "vmdk" || t == "vhd" || t == "ami" || t == "gce"
+end
+
+fn takes_value(a: string) -> bool is
+    return a == "--out" || a == "-o" || a == "--registry" || a == "--type" || a == "--arch" || a == "--size"
+end
+
+;; Parsuje argumenty (bez argv[0]). `--opt=wartość` i `--opt wartość` są równoważne.
+pub fn parse(args: [string]) -> Opts is
+    let mut o: Opts = defaults()
+    let mut i: int = 0
+    while i < array_len(args) is
+        let mut a: string = args[i]
+        let mut val: string = ""
+        let mut has_val: bool = false
+        if string_starts_with(a, "--") && string_contains(a, "=") is
+            let eq: int = string_find(a, "=")
+            val = string_slice(a, eq + 1, string_len(a))
+            a = string_slice(a, 0, eq)
+            has_val = true
+        end
+        if takes_value(a) && !has_val is
+            if i + 1 < array_len(args) is
+                i += 1
+                val = args[i]
+                has_val = true
+            else is
+                if o.bad == "" is o.bad = "opcja " + a + " wymaga wartosci" end
+            end
+        end
+        if a == "--out" || a == "-o" is o.out = val
+        else if a == "--registry" is o.registry = val
+        else if a == "--type" is
+            o.kind = string_lower(val)
+            if !valid_kind(o.kind) && o.bad == "" is o.bad = "nieznany typ obrazu: " + val end
+        else if a == "--arch" is
+            o.arch = string_lower(val)
+            if o.arch != "amd64" && o.arch != "arm64" && o.bad == "" is o.bad = "nieznana architektura: " + val + " (amd64 | arm64)" end
+        else if a == "--size" is
+            let n: int = str_to_int(val)
+            if n < 1 || n > 64 is
+                if o.bad == "" is o.bad = "--size musi byc w zakresie 1-64 (GB)" end
+            else is
+                o.size = n
+            end
+        else if a == "--verbose" || a == "-v" is o.verbose = true
+        else if a == "--dry-run" || a == "-n" is o.dry = true
+        else if a == "--keep" is o.keep = true
+        else if a == "--no-checksum" is o.no_sum = true
+        else if a == "--yes" || a == "-y" is o.yes = true
+        else if a == "--all" is o.all = true
+        else if a == "--no-color" is o.no_color = true
+        else if a == "--help" || a == "-h" is o.help = true
+        else if string_starts_with(a, "-") && string_len(a) > 1 is
+            if o.bad == "" is o.bad = "nieznana opcja: " + a end
+        else is
+            o.pos = array_push(o.pos, a)
+        end
+        i += 1
+    end
+    return o
+end
