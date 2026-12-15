@@ -1,1 +1,120 @@
+use "std -> process" from "process"
+use "std -> strings" from "str"
+use "std -> env"     from "env"
+use "std -> fs"      from "fs"
 
+;; LegendaryOS Builder (CLI)
+;;   builder list
+;;   builder iso <for-desktops|for-servers> <classic|blue-environment>
+;;   builder gsi <classic|blue-environment>           (For-Phones -> out/legendaryos-arm64.img + vbmeta.img)
+;; Wymaga: podman, (iso) bootc-image-builder, (gsi) e2fsprogs + android-tools (img2simg), root dla mkfs -d.
+
+const REGISTRY: string = "ghcr.io/legendaryos"
+const OUT: string = "out"
+
+fn is_edition(s: string) -> bool is
+    return s == "for-desktops" or s == "for-servers" or s == "for-phones"
+end
+
+fn is_branch(s: string) -> bool is
+    return s == "classic" or s == "blue-environment"
+end
+
+fn image_ref(edition: string, branch: string) -> string is
+    return REGISTRY + "/legendaryos-" + edition + ":" + branch
+end
+
+fn run_step(title: string, cmd: string) -> bool is
+    write("==> " + title)
+    let out: string = process::shell(cmd + " 2>&1; echo \"__RC=$?\"")
+    let idx: int = str::index_of(out, "__RC=")
+    write(str::slice(out, 0, idx))
+    let rc: string = str::trim(str::slice(out, idx + 5, out.len()))
+    if rc != "0" is
+        write("BLAD (kod " + rc + ") w kroku: " + title)
+        return false
+    end
+    return true
+end
+
+fn build_iso(edition: string, branch: string) -> bool is
+    if edition == "for-phones" is
+        write("For-Phones nie ma ISO - uzyj: builder gsi <branch>")
+        return false
+    end
+    fs::mkdir(OUT)
+    let img: string = image_ref(edition, branch)
+    if run_step("pull " + img, "podman pull " + img) == false is return false end
+    let cmd: string = "podman run --rm --privileged --pull=newer -v /var/lib/containers/storage:/var/lib/containers/storage -v ./" + OUT + ":/output quay.io/centos-bootc/bootc-image-builder:latest --type iso --local " + img
+    return run_step("bootc-image-builder (iso)", cmd)
+end
+
+fn build_gsi(branch: string) -> bool is
+    fs::mkdir(OUT)
+    let img: string = image_ref("for-phones", branch)
+    let root: string = OUT + "/rootfs"
+    if run_step("pull " + img, "podman pull --arch arm64 " + img) == false is return false end
+    if run_step("export rootfs", "rm -rf " + root + " && mkdir -p " + root + " && cid=$(podman create --arch arm64 " + img + " /bin/true) && podman export $cid | tar -x -C " + root + " && podman rm $cid") == false is return false end
+    ;; wymagane katalogi punktow montowania Treble (vendor/odm/product/system_ext sa dostarczane przez telefon)
+    if run_step("mount points", "mkdir -p " + root + "/vendor " + root + "/odm " + root + "/product " + root + "/system_ext " + root + "/data " + root + "/cache") == false is return false end
+    let raw: string = OUT + "/system.raw.img"
+    if run_step("mkfs.ext4 -d (system)", "truncate -s 6G " + raw + " && mkfs.ext4 -F -L system -d " + root + " " + raw + " && e2fsck -fy " + raw + " || true") == false is return false end
+    if run_step("resize2fs -M", "resize2fs -M " + raw) == false is return false end
+    if run_step("sparse image", "img2simg " + raw + " " + OUT + "/legendaryos-arm64.img") == false is return false end
+    ;; pusty vbmeta z wylaczona weryfikacja (flagi --disable-verity --disable-verification)
+    if run_step("vbmeta", "avbtool make_vbmeta_image --flags 2 --padding_size 4096 --output " + OUT + "/vbmeta.img") == false is return false end
+    write("")
+    write("Gotowe: " + OUT + "/legendaryos-arm64.img + " + OUT + "/vbmeta.img")
+    write("Flash (odblokowany bootloader, Treble, ARM64):")
+    write("  fastboot --disable-verity --disable-verification flash vbmeta " + OUT + "/vbmeta.img")
+    write("  fastboot reboot fastboot")
+    write("  fastboot flash system " + OUT + "/legendaryos-arm64.img")
+    return true
+end
+
+fn usage() is
+    write("LegendaryOS Builder")
+    write("  builder list")
+    write("  builder iso <for-desktops|for-servers> <classic|blue-environment>")
+    write("  builder gsi <classic|blue-environment>")
+end
+
+fn main() is
+    let a: [string] = env::args()
+    ;; args() zwraca argumenty programu (bez nazwy binarki) - jesli u Ciebie zaczyna sie od niej, przesun indeksy o 1
+    if a.len() < 1 is
+        usage()
+        return
+    end
+    if a[0] == "list" is
+        write("Edycje:  for-desktops, for-servers, for-phones")
+        write("Branche: classic (KDE/PxDE), blue-environment")
+        write("Phones:  tylko GSI (.img), nie ISO")
+        return
+    end
+    if a[0] == "iso" is
+        if a.len() < 3 is
+            usage()
+            return
+        end
+        if is_edition(a[1]) == false or is_branch(a[2]) == false is
+            write("Nieznana edycja lub branch")
+            return
+        end
+        if build_iso(a[1], a[2]) is write("ISO gotowe w ./" + OUT) end
+        return
+    end
+    if a[0] == "gsi" is
+        if a.len() < 2 is
+            usage()
+            return
+        end
+        if is_branch(a[1]) == false is
+            write("Nieznany branch")
+            return
+        end
+        build_gsi(a[1])
+        return
+    end
+    usage()
+end
