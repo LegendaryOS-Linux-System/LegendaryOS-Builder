@@ -1,1 +1,54 @@
+name: Build builder
 
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Biblioteka standardowa H# (std)
+        uses: actions/checkout@v4
+        with:
+          repository: HackerOS-Linux-System/H-Sharp
+          path: .hsharp
+
+      - name: Zainstaluj h# i bit
+        run: |
+          set -euo pipefail
+          sudo apt-get update -y && sudo apt-get install -y g++ curl
+          curl -fsSL -o /tmp/hsharp https://github.com/HackerOS-Linux-System/H-Sharp/releases/latest/download/hsharp
+          curl -fsSL -o /tmp/bit https://github.com/HackerOS-Linux-System/bit/releases/latest/download/bit
+          sudo install -m 0755 /tmp/hsharp /usr/local/bin/hsharp
+          sudo ln -sf /usr/local/bin/hsharp "/usr/local/bin/h#"
+          sudo install -m 0755 /tmp/bit /usr/local/bin/bit
+          sudo mkdir -p "/usr/lib/HackerOS/H#"
+          sudo cp -a .hsharp/std "/usr/lib/HackerOS/H#/std"
+
+      - name: Zależności (colors, progress-bar => newest)
+        run: bit install
+
+      - name: Sprawdź typy
+        run: bit check
+
+      - name: Zbuduj
+        run: bit build
+
+      - name: Smoke test
+        run: |
+          ./cache/build/release/LegendaryOS-Builder version
+          ./cache/build/release/LegendaryOS-Builder iso for-desktops classic --dry-run
+          ./cache/build/release/LegendaryOS-Builder gsi classic --dry-run
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legendaryos-builder
+          path: cache/build/release/LegendaryOS-Builder
