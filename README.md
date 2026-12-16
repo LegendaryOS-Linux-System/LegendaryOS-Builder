@@ -32,7 +32,7 @@ builder clean [--all --yes]
 | opcja | znaczenie |
 |---|---|
 | `-o, --out DIR` | katalog wyjściowy (domyślnie `out`) |
-| `--registry URL` | rejestr obrazów (domyślnie `ghcr.io/legendaryos`) |
+| `--registry URL` | rejestr obrazów (domyślnie `ghcr.io/legendaryos-linux-system`) |
 | `--type T` | typ obrazu dla `iso` |
 | `--arch amd64\|arm64` | architektura (iso: amd64, gsi: arm64) |
 | `--size GB` | rozmiar `system.img` dla GSI (6) |
