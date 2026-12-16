@@ -29,7 +29,7 @@ fn usage() is
     ui::line(ui::cell(ui::code("version"), 44) + "wersja")
     ui::heading("Opcje")
     ui::line(ui::cell(ui::key("-o, --out ") + ui::arg("DIR"), 44) + "katalog wyjściowy " + ui::dim("(out)"))
-    ui::line(ui::cell(ui::key("--registry ") + ui::arg("URL"), 44) + "rejestr obrazów " + ui::dim("(ghcr.io/legendaryos)"))
+    ui::line(ui::cell(ui::key("--registry ") + ui::arg("URL"), 44) + "rejestr obrazów " + ui::dim("(ghcr.io/legendaryos-linux-system)"))
     ui::line(ui::cell(ui::key("--type ") + ui::arg("T"), 44) + "typ obrazu dla iso " + ui::dim("(iso)"))
     ui::line(ui::cell(ui::key("--arch ") + ui::arg("amd64|arm64"), 44) + "architektura " + ui::dim("(iso: amd64, gsi: arm64)"))
     ui::line(ui::cell(ui::key("--size ") + ui::arg("GB"), 44) + "rozmiar system.img " + ui::dim("(6)"))
