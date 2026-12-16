@@ -18,7 +18,7 @@ end
 
 pub fn defaults() -> Opts is
     return Opts {
-        out: "out", registry: "ghcr.io/legendaryos", kind: "", arch: "", size: 6,
+        out: "out", registry: "ghcr.io/legendaryos-linux-system", kind: "", arch: "", size: 6,
         verbose: false, dry: false, keep: false, no_sum: false, yes: false, all: false,
         no_color: false, help: false, pos: [], bad: ""
     }
