@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  BIT_VERSION: v0.5
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,10 +29,13 @@ jobs:
           set -euo pipefail
           sudo apt-get update -y && sudo apt-get install -y g++ curl
           curl -fsSL -o /tmp/hsharp https://github.com/HackerOS-Linux-System/H-Sharp/releases/latest/download/hsharp
-          curl -fsSL -o /tmp/bit https://github.com/HackerOS-Linux-System/bit/releases/latest/download/bit
+          # bit: przypiety do $BIT_VERSION (v0.5). Ponawia probe, bo wydanie moze dopiero sie pojawiac.
+          curl -fsSL --retry 12 --retry-delay 30 --retry-all-errors -o /tmp/bit \
+            "https://github.com/HackerOS-Linux-System/bit/releases/download/${BIT_VERSION}/bit"
           sudo install -m 0755 /tmp/hsharp /usr/local/bin/hsharp
           sudo ln -sf /usr/local/bin/hsharp "/usr/local/bin/h#"
           sudo install -m 0755 /tmp/bit /usr/local/bin/bit
+          bit --version || true
           sudo mkdir -p "/usr/lib/HackerOS/H#"
           sudo cp -a .hsharp/std "/usr/lib/HackerOS/H#/std"
 
