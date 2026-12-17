@@ -17,7 +17,8 @@ fn usage() is
     ui::line(ui::bold("Użycie:") + "  builder " + ui::key("<polecenie>") + " " + ui::arg("[argumenty]") + " " + ui::dim("[opcje]"))
     ui::heading("Polecenia")
     ui::line(ui::cell(ui::code("list"), 44) + "edycje, branche i obrazy")
-    ui::line(ui::cell(ui::code("iso ") + ui::arg("<for-desktops|for-servers> <classic|blue-environment>"), 44))
+    ui::line(ui::cell(ui::code("iso ") + ui::arg("for-desktops <classic|blue-environment>"), 44))
+    ui::line(ui::cell(ui::code("iso ") + ui::arg("for-servers"), 44) + ui::dim("(serwer ma jeden obraz, bez gałęzi)"))
     ui::line(ui::dim("    buduje ISO (lub --type qcow2|raw|vmdk|vhd|ami|gce|anaconda-iso)"))
     ui::line(ui::cell(ui::code("gsi ") + ui::arg("<classic|blue-environment>"), 44))
     ui::line(ui::dim("    buduje system.img + vbmeta.img dla telefonów (For-Phones)"))
@@ -47,9 +48,9 @@ fn list() is
     ui::banner()
     ui::heading("Edycje")
     ui::line(ui::cell(ui::bold("for-desktops"), 18) + ui::dim("ISO / QCOW2 / RAW / VMDK"))
-    ui::line(ui::cell(ui::bold("for-servers"), 18) + ui::dim("ISO / QCOW2 / RAW / VMDK"))
+    ui::line(ui::cell(ui::bold("for-servers"), 18) + ui::dim("ISO / QCOW2 / RAW / VMDK (jeden obraz, bez gałęzi)"))
     ui::line(ui::cell(ui::bold("for-phones"), 18) + ui::dim("tylko GSI (.img), nie ISO"))
-    ui::heading("Branche")
+    ui::heading("Branche (tylko for-desktops i for-phones)")
     ui::line(ui::cell(ui::bold("classic"), 18) + ui::dim("KDE / PxDE"))
     ui::line(ui::cell(ui::bold("blue-environment"), 18) + ui::dim("Blue Environment"))
     ui::heading("Typy obrazów (--type)")
@@ -100,20 +101,35 @@ fn dispatch(o: opts::Opts) -> int is
         return 1
     end
     if cmd == "iso" is
-        if n < 3 is
-            ui::bad("iso wymaga: <for-desktops|for-servers> <classic|blue-environment>")
+        if n < 2 is
+            ui::bad("iso wymaga: for-desktops <classic|blue-environment>  albo  for-servers")
             return 2
         end
         if o.pos[1] == "for-phones" is
             ui::bad("For-Phones nie ma ISO — użyj: builder gsi <branch>")
             return 2
         end
-        if !images::is_edition(o.pos[1]) || !images::is_branch(o.pos[2]) is
-            ui::bad("nieznana edycja lub branch (builder list)")
+        if !images::is_edition(o.pos[1]) is
+            ui::bad("nieznana edycja (builder list)")
             return 2
         end
+        let edition: string = o.pos[1]
+        let mut branch: string = ""
+        if images::has_branches(edition) is
+            if n < 3 is
+                ui::bad(edition + " wymaga gałęzi: <classic|blue-environment>")
+                return 2
+            end
+            branch = o.pos[2]
+            if !images::is_branch(branch) is
+                ui::bad("nieznany branch: " + branch + " (builder list)")
+                return 2
+            end
+        else is
+            if n >= 3 is ui::warn(edition + " nie ma gałęzi (jeden obraz) — pomijam '" + o.pos[2] + "'") end
+        end
         ui::banner()
-        if iso::build(o, o.pos[1], o.pos[2]) is
+        if iso::build(o, edition, branch) is
             if o.dry is ui::note("dry-run: nic nie zostało wykonane") else is ui::ok("obraz gotowy w ./" + o.out) end
             return 0
         end
