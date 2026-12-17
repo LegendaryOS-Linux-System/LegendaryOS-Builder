@@ -52,6 +52,8 @@ jobs:
         run: |
           ./cache/build/release/LegendaryOS-Builder version
           ./cache/build/release/LegendaryOS-Builder iso for-desktops classic --dry-run
+          ./cache/build/release/LegendaryOS-Builder iso for-servers --dry-run
+          ./cache/build/release/LegendaryOS-Builder iso for-servers --type qcow2 --dry-run
           ./cache/build/release/LegendaryOS-Builder gsi classic --dry-run
 
       - uses: actions/upload-artifact@v4
