@@ -7,19 +7,40 @@ mod images
 
 ;; iso.h# — obrazy dla desktopów i serwerów przez bootc-image-builder.
 
+;; Konfiguracja instalatora Anaconda (to samo co installer/anaconda.toml w repozytorium LegendaryOS).
+;; bootc-image-builder włącza domyślnie tylko moduły Network, Payloads i Storage - bez modułu Users instalator nie ma
+;; ekranu tworzenia użytkownika, a bez Localization i Timezone wyboru języka, klawiatury i strefy czasowej.
+fn is_installer(kind: string) -> bool is
+    return kind == "iso" || kind == "anaconda-iso"
+end
+
+fn installer_toml(path: string) -> string is
+    return "printf '%s\\n' '[customizations.installer.modules]' 'enable = [' " +
+           "'  \"org.fedoraproject.Anaconda.Modules.Localization\",' " +
+           "'  \"org.fedoraproject.Anaconda.Modules.Timezone\",' " +
+           "'  \"org.fedoraproject.Anaconda.Modules.Users\",' " +
+           "']' > " + sh::sq(path)
+end
+
 pub fn plan(o: opts::Opts, edition: string, branch: string) -> [exec::Step] is
     let img: string = images::ref(o, edition, branch)
     let kind: string = if o.kind == "" then "iso" else o.kind
     let arch: string = if o.arch == "" then "amd64" else o.arch
     let out: string = o.out
     let bib: string = "quay.io/centos-bootc/bootc-image-builder:latest"
+    let cfg: string = out + "/installer.toml"
     let mut steps: [exec::Step] = []
     steps = array_push(steps, exec::step("katalog wyjściowy", "mkdir -p " + sh::sq(out)))
     steps = array_push(steps, exec::step("pull " + img, "podman pull --arch " + arch + " " + sh::sq(img)))
+    let mut mount_cfg: string = ""
+    if is_installer(kind) is
+        steps = array_push(steps, exec::step("konfiguracja instalatora (użytkownik, język, strefa)", installer_toml(cfg)))
+        mount_cfg = "-v \"$(realpath " + sh::sq(cfg) + ")\":/config.toml:ro "
+    end
     steps = array_push(steps, exec::step("bootc-image-builder (" + kind + ")",
         "podman run --rm --privileged --pull=newer " +
         "-v /var/lib/containers/storage:/var/lib/containers/storage " +
-        "-v \"$(realpath " + sh::sq(out) + ")\":/output " + bib + " --type " + kind + " --target-arch " + arch + " --local " + sh::sq(img)))
+        "-v \"$(realpath " + sh::sq(out) + ")\":/output " + mount_cfg + bib + " --type " + kind + " --target-arch " + arch + " --local " + sh::sq(img)))
     if !o.no_sum is
         steps = array_push(steps, exec::soft_step("SHA256SUMS", artifacts::checksum_cmd(out)))
     end
@@ -28,7 +49,8 @@ end
 
 pub fn build(o: opts::Opts, edition: string, branch: string) -> bool is
     let kind: string = if o.kind == "" then "iso" else o.kind
-    ui::heading("Budowanie " + kind + " · " + edition + " · " + branch)
+    let label: string = if images::has_branches(edition) then edition + " · " + branch else edition
+    ui::heading("Budowanie " + kind + " · " + label)
     ui::kv("obraz", ui::code(images::ref(o, edition, branch)))
     ui::kv("wyjście", ui::path(o.out))
     ui::blank()
