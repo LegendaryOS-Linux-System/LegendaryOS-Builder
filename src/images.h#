@@ -10,6 +10,16 @@ pub fn is_branch(s: string) -> bool is
     return s == "classic" || s == "blue-environment"
 end
 
+;; for-servers nie ma srodowiska graficznego, wiec nie ma galezi: jeden obraz, tag "latest".
+pub fn has_branches(edition: string) -> bool is
+    return edition != "for-servers"
+end
+
+pub fn tag(edition: string, branch: string) -> string is
+    if has_branches(edition) is return branch end
+    return "latest"
+end
+
 pub fn ref(o: opts::Opts, edition: string, branch: string) -> string is
-    return o.registry + "/legendaryos-" + edition + ":" + branch
+    return o.registry + "/legendaryos-" + edition + ":" + tag(edition, branch)
 end
