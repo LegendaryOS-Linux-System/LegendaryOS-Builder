@@ -49,9 +49,9 @@ Opcje działają w formie `--out dir` i `--out=dir`. Kody wyjścia: `0` ok, `1` 
 ## Instalator Anaconda (ISO)
 
 Dla `--type iso` i `--type anaconda-iso` Builder zapisuje `<out>/installer.toml` i montuje go jako `/config.toml` do
-`bootc-image-builder`. Plik włącza moduły Anacondy **Users**, **Localization** i **Timezone** — domyślnie
-`bootc-image-builder` włącza tylko Network, Payloads i Storage, więc instalator nie miał ekranu tworzenia użytkownika
-(nazwa, hasło, administrator), języka, klawiatury i strefy czasowej. To samo robią workflowy w repozytorium LegendaryOS
+`bootc-image-builder`. Domyślnie ten instalator jest bezobsługowy (instaluje na pierwszy dysk, bez konta). Plik robi z niego
+interaktywny: własny kickstart bez partycjonowania i użytkownika oraz moduły Anacondy **Users**, **Localization** i **Timezone**
+(ekrany: dysk, język, klawiatura, strefa czasowa, użytkownik i hasło). To samo robią workflowy w repozytorium LegendaryOS
 (`installer/anaconda.toml`).
 
 **Autologowanie:** Anaconda nie ma pola „autologowanie”. Zamiast tego służy pole „Wymagaj hasła do tego konta”:
