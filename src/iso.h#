@@ -8,14 +8,17 @@ mod images
 ;; iso.h# — obrazy dla desktopów i serwerów przez bootc-image-builder.
 
 ;; Konfiguracja instalatora Anaconda (to samo co installer/anaconda.toml w repozytorium LegendaryOS).
-;; bootc-image-builder włącza domyślnie tylko moduły Network, Payloads i Storage - bez modułu Users instalator nie ma
-;; ekranu tworzenia użytkownika, a bez Localization i Timezone wyboru języka, klawiatury i strefy czasowej.
+;; Domyślny instalator bootc-image-builder jest bezobsługowy (instaluje na pierwszy dysk, bez konta). Własny kickstart bez
+;; partycjonowania/użytkownika robi z niego interaktywny, a moduły Users, Localization i Timezone dają ekrany
+;; użytkownika, języka, klawiatury i strefy czasowej.
 fn is_installer(kind: string) -> bool is
     return kind == "iso" || kind == "anaconda-iso"
 end
 
 fn installer_toml(path: string) -> string is
-    return "printf '%s\\n' '[customizations.installer.modules]' 'enable = [' " +
+    return "printf '%s\\n' '[customizations.installer.kickstart]' 'contents = \"\"\"' " +
+           "'network --bootproto=dhcp --device=link --activate --onboot=on' '\"\"\"' '' " +
+           "'[customizations.installer.modules]' 'enable = [' " +
            "'  \"org.fedoraproject.Anaconda.Modules.Localization\",' " +
            "'  \"org.fedoraproject.Anaconda.Modules.Timezone\",' " +
            "'  \"org.fedoraproject.Anaconda.Modules.Users\",' " +
