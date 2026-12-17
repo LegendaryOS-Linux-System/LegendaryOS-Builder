@@ -22,7 +22,8 @@ bit upgrade      # odświeża zależności do najnowszych wersji
 ```
 builder list
 builder doctor                                           # sprawdza narzędzia, root i miejsce na dysku
-builder iso <for-desktops|for-servers> <classic|blue-environment> [--type iso|qcow2|raw|vmdk|vhd|ami|gce|anaconda-iso]
+builder iso for-desktops <classic|blue-environment> [--type iso|qcow2|raw|vmdk|vhd|ami|gce|anaconda-iso]
+builder iso for-servers [--type ...]                     # serwer ma jeden obraz (tag :latest), bez gałęzi
 builder gsi <classic|blue-environment> [--size 6]
 builder flash [--yes]                                    # fastboot; bez --yes tylko podgląd poleceń
 builder checksum | verify                                # SHA256SUMS
@@ -45,10 +46,24 @@ builder clean [--all --yes]
 
 Opcje działają w formie `--out dir` i `--out=dir`. Kody wyjścia: `0` ok, `1` błąd budowania, `2` błędne argumenty.
 
+## Instalator Anaconda (ISO)
+
+Dla `--type iso` i `--type anaconda-iso` Builder zapisuje `<out>/installer.toml` i montuje go jako `/config.toml` do
+`bootc-image-builder`. Plik włącza moduły Anacondy **Users**, **Localization** i **Timezone** — domyślnie
+`bootc-image-builder` włącza tylko Network, Payloads i Storage, więc instalator nie miał ekranu tworzenia użytkownika
+(nazwa, hasło, administrator), języka, klawiatury i strefy czasowej. To samo robią workflowy w repozytorium LegendaryOS
+(`installer/anaconda.toml`).
+
+**Autologowanie:** Anaconda nie ma pola „autologowanie”. Zamiast tego służy pole „Wymagaj hasła do tego konta”:
+z hasłem — ekran logowania pyta o hasło, bez hasła (pole odznaczone) — system loguje to konto automatycznie
+(`legendaryos-autologin.service` w obrazie).
+
 ## Co nowego względem 0.1.0
 
 * Poprawka: `env::args()` zwraca też `argv[0]` — dawniej polecenia były czytane z przesunięciem.
 * Spinner z czasem i pasek postępu na każdym kroku, logi kroków w `<out>/logs/NN-krok.log`, końcówka logu przy błędzie.
+* `for-servers` ma jeden obraz (`:latest`) — `builder iso for-servers`; podanie gałęzi jest ignorowane z ostrzeżeniem.
+* ISO: dołączana konfiguracja instalatora Anaconda (tworzenie użytkownika, język, strefa czasowa).
 * Wiele typów obrazów (`--type`), architektura, rozmiar GSI, `--dry-run`, `--verbose`.
 * `doctor`, `flash`, `checksum`, `verify`, `clean`, automatyczne `SHA256SUMS`, lista wyników z rozmiarami.
 * Czytelny podział na moduły: `ui`, `exec`, `opts`, `iso`, `gsi`, `doctor`, `artifacts`, `images`, `sh`.
