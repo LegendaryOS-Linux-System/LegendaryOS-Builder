@@ -22,9 +22,9 @@ bit upgrade      # odświeża zależności do najnowszych wersji
 ```
 builder list
 builder doctor                                           # sprawdza narzędzia, root i miejsce na dysku
-builder iso for-desktops <classic|blue-environment> [--type iso|qcow2|raw|vmdk|vhd|ami|gce|anaconda-iso]
+builder iso for-desktops <classic|blue|cosmic> [--type iso|qcow2|raw|vmdk|vhd|ami|gce|anaconda-iso]
 builder iso for-servers [--type ...]                     # serwer ma jeden obraz (tag :latest), bez gałęzi
-builder gsi <classic|blue-environment> [--size 6]
+builder gsi <classic|blue> [--size 6]            # telefony: tylko classic i blue (bez cosmic)
 builder flash [--yes]                                    # fastboot; bez --yes tylko podgląd poleceń
 builder checksum | verify                                # SHA256SUMS
 builder clean [--all --yes]
@@ -57,6 +57,21 @@ interaktywny: własny kickstart bez partycjonowania i użytkownika oraz moduły 
 **Autologowanie:** Anaconda nie ma pola „autologowanie”. Zamiast tego służy pole „Wymagaj hasła do tego konta”:
 z hasłem — ekran logowania pyta o hasło, bez hasła (pole odznaczone) — system loguje to konto automatycznie
 (`legendaryos-autologin.service` w obrazie).
+
+## Gałęzie
+
+| gałąź | środowisko | for-desktops | for-phones |
+|---|---|---|---|
+| `classic` | KDE Plasma + PxDE | tak | tak |
+| `blue` | Blue Environment (HackerOS) | tak | tak |
+| `cosmic` | COSMIC (System76) | tak | — |
+
+Dawna nazwa `blue-environment` działa nadal jako alias gałęzi `blue`. `for-servers` nie ma gałęzi (jeden obraz, `:latest`).
+
+## Co nowego w 0.3.0
+
+* Gałęzie: `classic`, `blue` (dawniej `blue-environment`, alias zostaje) i `cosmic` (tylko desktopy). Telefony mają tylko `classic` i `blue` —
+  `builder gsi cosmic` kończy się czytelnym błędem.
 
 ## Co nowego względem 0.1.0
 
