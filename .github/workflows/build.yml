@@ -54,7 +54,13 @@ jobs:
           ./cache/build/release/LegendaryOS-Builder iso for-desktops classic --dry-run
           ./cache/build/release/LegendaryOS-Builder iso for-servers --dry-run
           ./cache/build/release/LegendaryOS-Builder iso for-servers --type qcow2 --dry-run
+          ./cache/build/release/LegendaryOS-Builder iso for-desktops blue --dry-run
+          ./cache/build/release/LegendaryOS-Builder iso for-desktops cosmic --dry-run
+          ./cache/build/release/LegendaryOS-Builder iso for-desktops blue-environment --dry-run
           ./cache/build/release/LegendaryOS-Builder gsi classic --dry-run
+          ./cache/build/release/LegendaryOS-Builder gsi blue --dry-run
+          # telefon nie ma COSMIC - to MA sie nie udac (kod wyjscia 2)
+          if ./cache/build/release/LegendaryOS-Builder gsi cosmic --dry-run; then echo "gsi cosmic powinno zwrocic blad"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         with:
