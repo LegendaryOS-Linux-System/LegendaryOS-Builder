@@ -6,8 +6,20 @@ pub fn is_edition(s: string) -> bool is
     return s == "for-desktops" || s == "for-servers" || s == "for-phones"
 end
 
+;; Stara nazwa galezi "blue-environment" to dzis "blue" (zostaje jako alias, zeby stare skrypty dzialaly).
+pub fn normalize(s: string) -> string is
+    if s == "blue-environment" is return "blue" end
+    return s
+end
+
+;; for-desktops: classic (KDE Plasma + PxDE), blue (Blue Environment), cosmic (COSMIC).
 pub fn is_branch(s: string) -> bool is
-    return s == "classic" || s == "blue-environment"
+    return s == "classic" || s == "blue" || s == "cosmic"
+end
+
+;; for-phones ma tylko dwie galezie: classic i blue (bez COSMIC).
+pub fn is_phone_branch(s: string) -> bool is
+    return s == "classic" || s == "blue"
 end
 
 ;; for-servers nie ma srodowiska graficznego, wiec nie ma galezi: jeden obraz, tag "latest".
