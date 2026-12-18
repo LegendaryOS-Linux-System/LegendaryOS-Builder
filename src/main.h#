@@ -17,10 +17,10 @@ fn usage() is
     ui::line(ui::bold("Użycie:") + "  builder " + ui::key("<polecenie>") + " " + ui::arg("[argumenty]") + " " + ui::dim("[opcje]"))
     ui::heading("Polecenia")
     ui::line(ui::cell(ui::code("list"), 44) + "edycje, branche i obrazy")
-    ui::line(ui::cell(ui::code("iso ") + ui::arg("for-desktops <classic|blue-environment>"), 44))
+    ui::line(ui::cell(ui::code("iso ") + ui::arg("for-desktops <classic|blue|cosmic>"), 44))
     ui::line(ui::cell(ui::code("iso ") + ui::arg("for-servers"), 44) + ui::dim("(serwer ma jeden obraz, bez gałęzi)"))
     ui::line(ui::dim("    buduje ISO (lub --type qcow2|raw|vmdk|vhd|ami|gce|anaconda-iso)"))
-    ui::line(ui::cell(ui::code("gsi ") + ui::arg("<classic|blue-environment>"), 44))
+    ui::line(ui::cell(ui::code("gsi ") + ui::arg("<classic|blue>"), 44))
     ui::line(ui::dim("    buduje system.img + vbmeta.img dla telefonów (For-Phones)"))
     ui::line(ui::cell(ui::code("flash"), 44) + "wgrywa GSI przez fastboot (bez --yes tylko podgląd)")
     ui::line(ui::cell(ui::code("doctor"), 44) + "sprawdza narzędzia i miejsce na dysku")
@@ -51,8 +51,10 @@ fn list() is
     ui::line(ui::cell(ui::bold("for-servers"), 18) + ui::dim("ISO / QCOW2 / RAW / VMDK (jeden obraz, bez gałęzi)"))
     ui::line(ui::cell(ui::bold("for-phones"), 18) + ui::dim("tylko GSI (.img), nie ISO"))
     ui::heading("Branche (tylko for-desktops i for-phones)")
-    ui::line(ui::cell(ui::bold("classic"), 18) + ui::dim("KDE / PxDE"))
-    ui::line(ui::cell(ui::bold("blue-environment"), 18) + ui::dim("Blue Environment"))
+    ui::line(ui::cell(ui::bold("classic"), 18) + ui::dim("KDE Plasma + PxDE  (desktopy i telefony)"))
+    ui::line(ui::cell(ui::bold("blue"), 18) + ui::dim("Blue Environment    (desktopy i telefony)"))
+    ui::line(ui::cell(ui::bold("cosmic"), 18) + ui::dim("COSMIC             (tylko desktopy)"))
+    ui::line(ui::dim("  alias: blue-environment = blue"))
     ui::heading("Typy obrazów (--type)")
     ui::line(ui::dim("iso  anaconda-iso  qcow2  raw  vmdk  vhd  ami  gce"))
 end
@@ -102,7 +104,7 @@ fn dispatch(o: opts::Opts) -> int is
     end
     if cmd == "iso" is
         if n < 2 is
-            ui::bad("iso wymaga: for-desktops <classic|blue-environment>  albo  for-servers")
+            ui::bad("iso wymaga: for-desktops <classic|blue|cosmic>  albo  for-servers")
             return 2
         end
         if o.pos[1] == "for-phones" is
@@ -117,10 +119,10 @@ fn dispatch(o: opts::Opts) -> int is
         let mut branch: string = ""
         if images::has_branches(edition) is
             if n < 3 is
-                ui::bad(edition + " wymaga gałęzi: <classic|blue-environment>")
+                ui::bad(edition + " wymaga gałęzi: <classic|blue|cosmic>")
                 return 2
             end
-            branch = o.pos[2]
+            branch = images::normalize(o.pos[2])
             if !images::is_branch(branch) is
                 ui::bad("nieznany branch: " + branch + " (builder list)")
                 return 2
@@ -138,15 +140,20 @@ fn dispatch(o: opts::Opts) -> int is
     end
     if cmd == "gsi" is
         if n < 2 is
-            ui::bad("gsi wymaga: <classic|blue-environment>")
+            ui::bad("gsi wymaga: <classic|blue>")
             return 2
         end
-        if !images::is_branch(o.pos[1]) is
+        let phone_branch: string = images::normalize(o.pos[1])
+        if phone_branch == "cosmic" is
+            ui::bad("for-phones nie ma gałęzi cosmic — dostępne: classic, blue")
+            return 2
+        end
+        if !images::is_phone_branch(phone_branch) is
             ui::bad("nieznany branch (builder list)")
             return 2
         end
         ui::banner()
-        if gsi::build(o, o.pos[1]) is
+        if gsi::build(o, phone_branch) is
             if o.dry is ui::note("dry-run: nic nie zostało wykonane") else is ui::ok("GSI gotowe: " + o.out) end
             return 0
         end
