@@ -5,7 +5,7 @@ mod sh
 ;; Całe kolorowanie idzie przez bibliotekę `colors` (wykrywa NO_COLOR / TERM=dumb / COLORTERM
 ;; i sama zubaża kolory truecolor -> 256 -> 16), więc tu nie ma ani jednego surowego kodu ANSI.
 
-pub fn version() -> string is return "0.2.0" end
+pub fn version() -> string is return "0.3.0" end
 
 ;; Czy stdout to terminal (spinner i animacje rysujemy tylko wtedy).
 pub fn is_tty() -> bool is
