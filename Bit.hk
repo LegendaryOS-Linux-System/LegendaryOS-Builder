@@ -1,6 +1,6 @@
 [package]
 -> name        => LegendaryOS-Builder
--> version     => 0.2.0
+-> version     => 0.4.0
 -> description => Buduje obrazy LegendaryOS: ISO / QCOW2 / RAW / VMDK (desktops, servers) i GSI system.img (phones)
 -> authors     => ["LegendaryOS Team"]
 -> license     => GPL-3.0
