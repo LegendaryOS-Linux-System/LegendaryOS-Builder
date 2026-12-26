@@ -61,6 +61,9 @@ jobs:
           ./cache/build/release/LegendaryOS-Builder gsi blue --dry-run
           # telefon nie ma COSMIC - to MA sie nie udac (kod wyjscia 2)
           if ./cache/build/release/LegendaryOS-Builder gsi cosmic --dry-run; then echo "gsi cosmic powinno zwrocic blad"; exit 1; fi
+          # for-future to placeholder - budowa MA sie nie udac
+          if ./cache/build/release/LegendaryOS-Builder iso for-future --dry-run; then echo "iso for-future powinno zwrocic blad"; exit 1; fi
+          if ./cache/build/release/LegendaryOS-Builder gsi for-future --dry-run; then echo "gsi for-future powinno zwrocic blad"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         with:
