@@ -3,7 +3,12 @@ mod opts
 ;; images.h# — nazwy edycji, branchy i obrazów.
 
 pub fn is_edition(s: string) -> bool is
-    return s == "for-desktops" || s == "for-servers" || s == "for-phones"
+    return s == "for-desktops" || s == "for-servers" || s == "for-phones" || s == "for-future"
+end
+
+;; Edycje zapowiedziane (placeholder): widoczne w `list` i `help`, ale jeszcze nie do zbudowania.
+pub fn is_planned(edition: string) -> bool is
+    return edition == "for-future"
 end
 
 ;; Stara nazwa galezi "blue-environment" to dzis "blue" (zostaje jako alias, zeby stare skrypty dzialaly).
@@ -23,8 +28,9 @@ pub fn is_phone_branch(s: string) -> bool is
 end
 
 ;; for-servers nie ma srodowiska graficznego, wiec nie ma galezi: jeden obraz, tag "latest".
+;; for-future (planowana) tez na razie nie ma galezi.
 pub fn has_branches(edition: string) -> bool is
-    return edition != "for-servers"
+    return edition != "for-servers" && edition != "for-future"
 end
 
 pub fn tag(edition: string, branch: string) -> string is
