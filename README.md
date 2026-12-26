@@ -25,6 +25,7 @@ builder doctor                                           # sprawdza narzędzia, 
 builder iso for-desktops <classic|blue|cosmic> [--type iso|qcow2|raw|vmdk|vhd|ami|gce|anaconda-iso]
 builder iso for-servers [--type ...]                     # serwer ma jeden obraz (tag :latest), bez gałęzi
 builder gsi <classic|blue> [--size 6]            # telefony: tylko classic i blue (bez cosmic)
+builder iso for-future                           # planowana edycja (placeholder) — na razie zawsze błąd, kod 2
 builder flash [--yes]                                    # fastboot; bez --yes tylko podgląd poleceń
 builder checksum | verify                                # SHA256SUMS
 builder clean [--all --yes]
@@ -67,6 +68,15 @@ z hasłem — ekran logowania pyta o hasło, bez hasła (pole odznaczone) — sy
 | `cosmic` | COSMIC (System76) | tak | — |
 
 Dawna nazwa `blue-environment` działa nadal jako alias gałęzi `blue`. `for-servers` nie ma gałęzi (jeden obraz, `:latest`).
+
+## Edycja for-future (planowana)
+
+`for-future` jest widoczna w `builder list` i `builder help`, ale to placeholder: `builder iso for-future` i `builder gsi for-future`
+kończą się komunikatem i kodem wyjścia `2`, także z `--dry-run`. Po uruchomieniu edycji usuń ją z `is_planned` w `src/images.h#`.
+
+## Co nowego w 0.4.0
+
+* Nowa edycja `for-future` jako placeholder (planowana, jeszcze nie do zbudowania).
 
 ## Co nowego w 0.3.0
 
